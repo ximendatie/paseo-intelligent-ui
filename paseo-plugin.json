@@ -1,0 +1,15 @@
+{
+  "id": "muzhi-intelligent-ui",
+  "name": "Paseo Intelligent UI",
+  "description": "Adjust a schedule, explore a chart or pick failed tests to rerun, then send your selection back to the same conversation.",
+  "icon": "assets/icon.png",
+  "media": ["assets/weekly.png"],
+  "translations": {
+    "zh-CN": {
+      "name": "Paseo Intelligent UI · 智能交互",
+      "description": "在对话中拖动排期试算预算、框选图表查看明细，或勾选失败测试交给原会话重跑，结果在原卡片更新。",
+      "media": ["assets/planner.png", "assets/analytics.png", "assets/failures.png"]
+    }
+  },
+  "requirements": { "paseo": "^0.22.4", "app": "^0.22.4 || ^0.23.2" }
+}

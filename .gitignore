@@ -1,0 +1,18 @@
+# Project dependencies and local builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Local session context, not for publication
+.paseo/
+README.local.md
+/docs/
+
+# Local reports, host screenshots and bundled offline replay
+artifacts/
+output/
