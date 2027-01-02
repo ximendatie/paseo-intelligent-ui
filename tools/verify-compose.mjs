@@ -1,3 +1,4 @@
+import { desktopVersion } from "./desktop-version.mjs";
 // Read existing evidence only. Never launch Paseo, a browser or a model from the verifier.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -72,7 +73,7 @@ for (const [variant, width, dark] of screens) {
 async function checkHost(report, name, shots) {
   assert.equal(report.plugin, "muzhi-intelligent-ui");
   assert.equal(report.version, "0.22.4");
-  assert.equal(report.webVersion, "0.23.2");
+  assert.equal(report.webVersion, desktopVersion());
   assert.equal(report.relay, false);
   assert.equal(report.clientSha256, client, name + " 客户端与当前构建不一致");
   assert.equal(report.serverSha256, server, name + " 服务端与当前构建不一致");
@@ -130,7 +131,7 @@ assert.equal(mock.clientBundleMatches, true);
 assert.equal(mock.advertisedAppVersion, mock.webVersion);
 assert.equal(mock.transport, "private Unix socket");
 assert.equal(mock.webTransport, "password-protected loopback");
-assert.deepEqual(mock.ordinary, { pluginTools: 0, pluginRows: 0, turns: 1 });
+assert.deepEqual(mock.ordinary, { pluginTools: 5, pluginRows: 0, turns: 1 });
 assert.deepEqual(mock.web.consoleErrors, []);
 assert.deepEqual(mock.web.actions, [
   "plain reply",
@@ -267,7 +268,7 @@ const checks = [
   {
     name: "构建与宿主资源",
     status: "passed",
-    note: "隔离联调的插件与当前构建一致。daemon 0.22.4，Chrome 加载 Paseo 0.23.2 实装前端资源。",
+    note: "隔离联调的插件与当前构建一致。daemon 0.22.4，Chrome 加载 Paseo " + mock.webVersion + " 实装前端资源。",
   },
   {
     name: "离线页面与模拟确认",
@@ -277,7 +278,7 @@ const checks = [
   {
     name: "普通文字对照",
     status: "passed",
-    note: "隔离宿主中未启用插件的模拟会话正常回复，没有附加工具或插件条目。",
+    note: "隔离宿主中模拟会话默认获得五个工具，普通问答没有插入插件条目。",
   },
   {
     name: "模拟 Agent 与分段更新",

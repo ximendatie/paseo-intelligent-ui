@@ -6,6 +6,7 @@ import { examples, names, type Widget, type Surface } from "../shared/surfaces";
 import { validateAnswer } from "../shared/answers";
 type Kind = Widget["kind"];
 const sections: [string, Kind[]][] = [
+  ["信息阅读", ["card", "list", "table", "comparison", "flow", "snippet", "file"]],
   ["项目管理", ["gantt", "calendar", "board", "timeline"]],
   ["数据可视化", ["line", "bar", "pie", "gauge"]],
   ["参数联动", ["slider", "calculator", "simulation"]],
@@ -17,6 +18,13 @@ const sections: [string, Kind[]][] = [
   ["自由应用", ["app"]],
 ];
 const paths: Record<Kind, string> = {
+  card: "M3 5h18v14H3zM7 10h6M7 14h10",
+  list: "M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13",
+  table: "M3 4h18v16H3zM3 9h18M3 14h18M9 9v11",
+  comparison: "M3 4h7v16H3zM14 4h7v16h-7zM3 9h7m4 0h7",
+  flow: "M9 3h6v5H9zM12 8v4m-6 4v-4h12v4M3 16h6v5H3zM15 16h6v5h-6z",
+  snippet: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  file: "M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h5",
   gantt: "M3 4h10v3H3zM9 11h11v3H9zM5 18h10v3H5z",
   calendar: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2",
   board: "M3 4h4v16H3zM10 4h4v9h-4zM17 4h4v13h-4z",
@@ -42,6 +50,13 @@ const paths: Record<Kind, string> = {
   app: "M3 4h18v16H3zM3 9h18M7 6.5h.5m3 0h.5m-4 8h10",
 };
 const prompts: Record<Kind, string> = {
+  card: "下次设计共创会在什么时候？",
+  list: "看看工作坊还有什么要准备。",
+  table: "汇总五家店的销售情况，我想按订单量排序。",
+  comparison: "上下班坐公交、骑行还是坐地铁？",
+  flow: "下单后，是怎么根据库存安排发货的？",
+  snippet: "给我看判断是否满员的代码。",
+  file: "标出负责处理候补报名的文件和行号。",
   gantt: "安排一次春季版本发布，哪些工作可以并行？",
   calendar: "一月有哪些日程？我想按天查看。",
   board: "把移动端的改进任务按进度整理一下。",

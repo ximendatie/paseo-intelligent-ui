@@ -25,7 +25,7 @@ test("普通文字、未启用、跨会话、跨工作区及损坏数据均无�
   const data = { ...row, ...enabled };
   for (const metadata of [
     {},
-    row,
+    { ...row, [ENABLED]: false },
     enabled,
     { ...enabled, [taskKey(task)]: {} },
     { ...enabled, "other.k": task },
@@ -34,6 +34,7 @@ test("普通文字、未启用、跨会话、跨工作区及损坏数据均无�
     assert.equal(latestTask(metadata, "agent", "workspace"), undefined);
   assert.equal(latestTask(data, "wrong", "workspace"), undefined);
   assert.equal(latestTask(data, "agent", "wrong"), undefined);
+  assert.deepEqual(latestTask(row, "agent", "workspace"), task);
   assert.deepEqual(latestTask(data, "agent", "workspace"), task);
 });
 

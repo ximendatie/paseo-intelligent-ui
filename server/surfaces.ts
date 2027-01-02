@@ -1,7 +1,8 @@
+import { defaultAccess, type CanInteract } from "../shared/preferences";
 import { assemble, composeInput, validateSceneAnswer, type Compose } from "../shared/scene";
 import { validateAnswer } from "../shared/answers";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { ENABLED, matches, type Scope } from "../shared/task";
+import { matches, type Scope } from "../shared/task";
 import {
   SURFACE,
   PREFIX,
@@ -18,7 +19,10 @@ type PaseoApi = PluginHandlerContext["paseo"];
 
 export class Surfaces {
   private locks = new Map<string, Promise<void>>();
-  constructor(private timeout = 10000) {}
+  constructor(
+    private timeout = 10000,
+    private allowed: CanInteract = defaultAccess,
+  ) {}
   private async serial<T>(scope: Scope, fn: () => Promise<T>) {
     const key = JSON.stringify([scope.workspaceId, scope.agentId, scope.taskId]);
     const work = (this.locks.get(key) ?? Promise.resolve()).then(fn);
@@ -41,11 +45,11 @@ export class Surfaces {
       agent.id !== scope.agentId ||
       agent.workspaceId !== scope.workspaceId ||
       agent.archivedAt ||
-      agent.metadata?.[ENABLED] !== true
+      !(await this.allowed(agent.metadata ?? {}, scope.workspaceId))
     )
       throw Error("请回到已启用的原会话");
     const key = PREFIX + scope.taskId;
-    const raw = agent.metadata[key];
+    const raw = agent.metadata?.[key];
     const current = raw == null ? null : surfaceSchema.parse(raw);
     if (current && !matches(current, scope)) throw Error("界面归属不匹配");
     async function save(next: Surface | null) {

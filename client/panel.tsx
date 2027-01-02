@@ -10,6 +10,7 @@ type Props = {
   theme: PluginTheme;
   compact?: boolean;
   disconnected?: boolean;
+  readOnly?: boolean;
   onCollapse?: () => void;
 };
 const row: ViewStyle = { flexDirection: "row", alignItems: "center", gap: 10 };
@@ -56,7 +57,7 @@ function Waiting({ task, color, size }: { task: Task; color: string; size: numbe
   );
 }
 
-export function TaskPanel({ session, theme, compact, disconnected, onCollapse }: Props) {
+export function TaskPanel({ session, theme, compact, disconnected, readOnly, onCollapse }: Props) {
   const { task, selected, preview, busy, error, conflict, dirty } = useSyncExternalStore(
     session.subscribe,
     session.snapshot,
@@ -130,7 +131,7 @@ export function TaskPanel({ session, theme, compact, disconnected, onCollapse }:
         {onCollapse && button("收起任务", onCollapse)}
       </View>
     );
-  const live = editable(task);
+  const live = !readOnly && editable(task);
   const { failed, passed, selected: count } = summary(task, selected);
   const groups = [...new Set(task.tests.map((t) => t.group))];
   const shown = visible(task, group);
@@ -359,7 +360,10 @@ export function TaskPanel({ session, theme, compact, disconnected, onCollapse }:
             </View>
           </View>
         )}
-        {!live && <Waiting task={task} color={c.foreground} size={size} />}
+        {!editable(task) && <Waiting task={task} color={c.foreground} size={size} />}
+        {readOnly && editable(task) && (
+          <Text style={{ color: c.foregroundMuted }}>当前仅供查看，启用交互后可提交。</Text>
+        )}
         {live && !conflict && preview && (
           <View style={{ gap: 8 }}>
             <Text style={{ ...normal, fontWeight: "600" }}>

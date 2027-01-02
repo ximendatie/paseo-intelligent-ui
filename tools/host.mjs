@@ -1,3 +1,5 @@
+import { settingsRpc } from "@getpaseo/plugin";
+import { desktopVersion } from "./desktop-version.mjs";
 // Host integration smoke test. Requires the CLI's matching 0.22.4 server, not a running daemon.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
@@ -20,26 +22,27 @@ const linked = process.argv.includes("--linked");
 assert.ok(!linked || (!reload && !process.argv.includes("--compose")), "Use --linked on its own");
 const compose = linked || reload || process.argv.includes("--compose");
 assert.ok(!compose || (!widgets && !coexist), "Run --compose separately from --widgets and --coexist");
-const app = compose || widgets || coexist || process.argv.includes("--app-web");
+const migration = process.argv.includes("--migration");
+const app = migration || compose || widgets || coexist || process.argv.includes("--app-web");
 const web = app || process.argv.includes("--web");
-const reportName = linked
-  ? "linked-host"
-  : reload
-    ? "reload-host"
-    : compose
-      ? "compose-host"
-      : widgets
-        ? "widgets-host"
-        : coexist
-          ? "coexist"
-          : app
-            ? "host-app"
-            : web
-              ? "host-web"
-              : "host";
+const reportName = migration
+  ? "migration"
+  : linked
+    ? "linked-host"
+    : reload
+      ? "reload-host"
+      : compose
+        ? "compose-host"
+        : widgets
+          ? "widgets-host"
+          : coexist
+            ? "coexist"
+            : app
+              ? "host-app"
+              : web
+                ? "host-web"
+                : "host";
 const webPassword = randomUUID();
-// Simulate a client version in the SDK handshake only. Browser tests separately check the actual UI bundle.
-const advertisedAppVersion = "0.23.2";
 const fromCli = createRequire(
   join(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim(), "@getpaseo/cli/package.json"),
 );
@@ -59,8 +62,15 @@ if (process.argv.includes("--build-only")) {
   const clean = await mkdtemp(join(tmpdir(), "iui-clean-"));
   try {
     for (const file of [
-      "paseo-plugin.json", "package.json", "tsconfig.json", "assets",
-      "index.client.tsx", "index.server.ts", "client", "server", "shared",
+      "paseo-plugin.json",
+      "package.json",
+      "tsconfig.json",
+      "assets",
+      "index.client.tsx",
+      "index.server.ts",
+      "client",
+      "server",
+      "shared",
     ]) {
       await cp(join(root, file), join(clean, file), { recursive: true });
     }
@@ -148,13 +158,8 @@ async function verify(home, compatibility) {
   providerOverrides.mock = { enabled: true };
   const contents = "/Applications/Paseo.app/Contents";
   const distDir = app ? join(contents, "Resources/app-dist") : resolve(serverPath, "../web-ui");
-  const webVersion = app
-    ? execFileSync(
-        "/usr/bin/plutil",
-        ["-extract", "CFBundleShortVersionString", "raw", join(contents, "Info.plist")],
-        { encoding: "utf8" },
-      ).trim()
-    : version;
+  const webVersion = app ? desktopVersion() : version;
+  const advertisedAppVersion = webVersion;
   const host = await createPaseoDaemon(
     {
       paseoHome,
@@ -210,20 +215,13 @@ async function verify(home, compatibility) {
     const base = {
       cwd,
       provider: "mock",
-      title: linked
-        ? "行程联动 · 模拟 Agent"
-        : compose
-          ? "费用对比 · 模拟 Agent"
-          : "商城回归 · 模拟 Agent",
+      title: linked ? "行程联动 · 模拟 Agent" : compose ? "费用对比 · 模拟 Agent" : "商城回归 · 模拟 Agent",
       model: "e2e-fast-stream",
     };
     const plain = await client.createAgent({ ...base, cwd: join(home, "plain"), title: "Plain fixture" });
     const ordinary = sessions.get(plain.id);
     assert.ok(ordinary?.catalog);
-    assert.equal(
-      [...ordinary.catalog.tools.keys()].some((name) => name.startsWith("iui_")),
-      false,
-    );
+    assert.equal([...ordinary.catalog.tools.keys()].filter((name) => name.startsWith("iui_")).length, 5);
     await client.sendAgentMessage(plain.id, "Plain question");
     await eventually(
       async () =>
@@ -241,10 +239,10 @@ async function verify(home, compatibility) {
       assert.equal(ordinary.turns.length, 1);
     };
     await checkPlain();
-    const agent = await client.createAgent({
-      ...base,
-      metadata: { "muzhi.iui.enabled": true },
-    });
+    const migrationChecks = migration
+      ? await (await import("./migration.mjs")).setupMigration({ host, plain, client, id, settingsRpc })
+      : undefined;
+    const agent = await client.createAgent(base);
     assert.equal(agent.provider, "mock");
     const context = sessions.get(agent.id);
     assert.ok(context?.catalog, "Mock session did not receive Paseo tools");
@@ -252,7 +250,6 @@ async function verify(home, compatibility) {
       const endpoint = host.getListenTarget();
       assert.equal(endpoint.host, "127.0.0.1");
       const { launch } = await import("./host-web.mjs");
-      if (compose) assert.equal(webVersion, advertisedAppVersion);
       const prefix = (web && !app ? "host" : reportName) + "-";
       ui = await launch({
         origin: "http://127.0.0.1:" + endpoint.port,
@@ -260,6 +257,7 @@ async function verify(home, compatibility) {
         distDir,
         webVersion,
         prefix,
+        migrationChecks,
         home,
         coexist,
         widgets,
@@ -284,12 +282,16 @@ async function verify(home, compatibility) {
       relay: false,
       transport: "private Unix socket",
       advertisedAppVersion,
-      ...(ui
-        ? { webVersion, webTransport: "password-protected loopback", web: await ui.evidence() }
-        : {}),
+      ...(ui ? { webVersion, webTransport: "password-protected loopback", web: await ui.evidence() } : {}),
       loaded: plugin.status,
       clientBundleMatches: true,
-      ordinary: { [coexist ? "intelligentUiTools" : "pluginTools"]: 0, pluginRows: 0, turns: 1 },
+      ordinary: {
+        [coexist ? "intelligentUiTools" : "pluginTools"]: [...ordinary.catalog.tools.keys()].filter((n) =>
+          n.startsWith("iui_"),
+        ).length,
+        pluginRows: 0,
+        turns: 1,
+      },
       ...(compatibility ? { coexistence: compatibility.report } : {}),
       clientSha256: sha(clientBundle),
       serverSha256: sha(serverBundle),
@@ -337,20 +339,14 @@ async function toggleTools(client, host, agent, taskId) {
         .map((t) => t.name)
         .sort();
     const enabled = tools();
-    assert.deepEqual(enabled, [
-      "iui_catalog",
-      "iui_compose",
-      "iui_failures",
-      "iui_receipt",
-      "iui_render",
-    ]);
+    assert.deepEqual(enabled, ["iui_catalog", "iui_compose", "iui_failures", "iui_receipt", "iui_render"]);
     const transitions = [];
     for (const on of [false, true]) {
       await eventually(
         async () => (await ref.refresh()) && ref.status === "idle" && !ref.activeTurn,
         "idle mock session",
       );
-      await ref.setMetadata({ "muzhi.iui.enabled": on ? true : null });
+      await ref.setMetadata({ "muzhi.iui.enabled": on });
       const reloaded = await ref.reload();
       assert.equal(reloaded.agent.id, agent.id);
       assert.deepEqual(tools(), on ? enabled : []);
@@ -610,7 +606,7 @@ async function inspectWidgets(context, ui, host, agent) {
     return JSON.parse(response.content[0].text);
   };
   const listed = (await call("iui_catalog", {})).kinds;
-  assert.equal(Object.keys(listed).length, 22);
+  assert.equal(Object.keys(listed).length, 29);
   const surfaceId = "widget-demo";
   const types = [...Object.keys(listed).filter((k) => k !== "slider"), "slider"];
   let version = 0;

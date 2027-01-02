@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { isReadingKind } from "../shared/reading";
 import { WidgetView } from "./widget-view";
 import { SceneView, useComposition } from "./composition";
 import { CompareAction, ComparisonPanel } from "./comparison-panel";
@@ -53,8 +54,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
   const { index, values } = state;
   const data = surface.widgets[index]!;
   const value = values[index] ?? {};
-  const delivery =
-    surface.delivery ?? (delivered?.version === surface.version ? delivered.delivery : null);
+  const delivery = surface.delivery ?? (delivered?.version === surface.version ? delivered.delivery : null);
   const scene = data.kind === "scene" ? data : undefined;
   const interaction = useComposition(cacheKey, scene, surface.version, delivery);
   const canCompare =
@@ -66,10 +66,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
     Object.keys(interaction.result.answer).length > 0 &&
     (interaction.comparison || scene.nodes.some((n) => n.kind === "metric"));
   const editing =
-    !!scene &&
-    scene.complete &&
-    !!interaction.result &&
-    Object.keys(interaction.result.answer).length > 0;
+    !!scene && scene.complete && !!interaction.result && Object.keys(interaction.result.answer).length > 0;
   const [revision, move] = useState(surface.version);
   if (revision !== surface.version) {
     move(surface.version);
@@ -156,7 +153,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
   const narrow = outer < 510;
   const pad = narrow ? 15 : 24;
   const width = Math.max(0, outer - 2 * pad - 2);
-  const dirty = Object.keys(value).some((k) => !k.startsWith("__"));
+  const dirty = !isReadingKind(data.kind) && Object.keys(value).some((k) => !k.startsWith("__"));
   const muted = { fontSize: 13, lineHeight: 20, color: c.muted };
   const primary = { color: c.ink, fontSize: 15, lineHeight: 22 };
   return (
@@ -276,7 +273,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
             }}
           />
         )}
-        {review && review.version === surface.version && !delivery && (
+        {send && review && review.version === surface.version && !delivery && (
           <View style={{ gap: 10, padding: 15, borderRadius: 14, backgroundColor: c.soft }}>
             <Text style={{ ...primary, fontWeight: "600" }}>
               {preview ? "预览将要回传的数据" : "确认发送到当前会话"}
@@ -339,7 +336,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
                     ? "正在确认送达"
                     : "送达待核实，请检查原会话"}
               </Text>
-            ) : review ? (
+            ) : review && send ? (
               <>
                 <Btn c={c} label="返回修改" disabled={sending} onPress={() => show(undefined)} />
                 <Btn
@@ -361,7 +358,7 @@ function SurfacePanel({ surface, c, send, cacheKey, collapse, preview }: Props &
                     go(index, true);
                   }}
                 />
-                {send && (!scene || editing) && (
+                {send && !isReadingKind(data.kind) && (!scene || editing) && (
                   <Btn c={c} label="预览选择" onPress={ask} disabled={!!value.__invalid} primary />
                 )}
               </>

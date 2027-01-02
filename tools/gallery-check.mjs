@@ -11,7 +11,17 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--disable-background-networking"],
 });
+const reading = {
+  card: ["查看详情", "从书店东门进入"],
+  list: ["场地预订", "含投影和 4 张长桌"],
+  table: ["按订单量排序", "西山店"],
+  comparison: ["仅看差异", "3 个方案 · 5 项"],
+  flow: ["核对库存", "可售库存"],
+  snippet: ["展开全部 10 行", "return available"],
+  file: ["查看文件路径", "src/workshops/registration/capacity.ts"],
+};
 const actions = {
+  ...Object.fromEntries(Object.entries(reading).map(([kind, [label]]) => [kind, [label]])),
   gantt: ["推迟一天"],
   calendar: ["2027-01-12"],
   board: ["移动 离线草稿恢复", "移至 进行中"],
@@ -53,7 +63,11 @@ try {
   await page.route(/^https?:/, (r) => r.abort());
   const button = (name) => page.getByRole("button", { name, exact: true });
   const shot = (element, name) =>
-    element.screenshot({ path: dir + "/" + name + ".png", animations: "disabled" });
+    element.screenshot({
+      path: dir + "/" + name + ".png",
+      animations: "disabled",
+      style: ".gallery-bar { visibility: hidden !important }",
+    });
   const ensureFits = async (stage) => {
     const problem = await page.evaluate(() => [
       document.body.scrollWidth - innerWidth,
@@ -106,6 +120,22 @@ try {
         assert.equal(await frame.locator("output").innerText(), "49");
         await button("关闭应用").click();
         assert.equal(await page.locator("iframe").count(), 0);
+      } else if (reading[kind]) {
+        const [label, expected] = reading[kind];
+        const before = await card.innerText();
+        await button(label).click();
+        await ensureFits(kind + " changed");
+        const changed = await card.innerText();
+        assert.notEqual(before, changed, kind);
+        assert.ok(changed.includes(expected), kind);
+        if (kind === "table") {
+          assert.ok(changed.indexOf("西山店") < changed.indexOf("书院店"));
+          await button(label).click();
+          const reversed = await card.innerText();
+          assert.ok(reversed.indexOf("城南店") < reversed.indexOf("湖滨店"));
+        }
+        assert.equal(await button("预览选择").count(), 0);
+        assert.equal(await button("确认发送").count(), 0);
       } else {
         if (kind === "diff") await page.getByRole("checkbox").first().click();
         for (const label of actions[kind]) await button(label).click();

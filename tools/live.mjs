@@ -1,3 +1,4 @@
+import { desktopVersion } from "./desktop-version.mjs";
 // Standalone lab for a real local model. No API key, daily daemon, or simulated provider.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -26,11 +27,7 @@ const sdk = (file) => import(pathToFileURL(join(serverPath, file)).href);
 const version = JSON.parse(await readFile(resolve(serverPath, "../../../package.json"), "utf8")).version;
 assert.equal(version, "0.22.4");
 const app = "/Applications/Paseo.app/Contents";
-const webVersion = execFileSync(
-  "/usr/bin/plutil",
-  ["-extract", "CFBundleShortVersionString", "raw", join(app, "Info.plist")],
-  { encoding: "utf8" },
-).trim();
+const webVersion = desktopVersion();
 const distDir = join(app, "Resources/app-dist");
 const hash = (x) => createHash("sha256").update(x).digest("hex");
 const selected = ["login.a", "login.b"];
@@ -290,7 +287,6 @@ async function run(runtime) {
         : widgets
           ? "团队人数 · 本地 Qwen"
           : "商城回归 · 本地 Qwen",
-    metadata: { "muzhi.iui.enabled": true },
   });
   assert.equal(agent.provider, provider);
   console.log("Private Paseo session created", version, webVersion, provider, runtime.model);

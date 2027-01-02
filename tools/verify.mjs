@@ -1,3 +1,4 @@
+import { desktopVersion } from "./desktop-version.mjs";
 // Check that existing evidence belongs to this build before declaring the run complete.
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -59,7 +60,7 @@ for (const name of inputs) {
   assert.equal(r.loaded, "running");
   assert.equal(r.clientBundleMatches, true);
   assert.equal(r.ordinary.pluginRows, 0);
-  assert.equal(name === "coexist" ? r.ordinary.intelligentUiTools : r.ordinary.pluginTools, 0);
+  assert.equal(name === "coexist" ? r.ordinary.intelligentUiTools : r.ordinary.pluginTools, 5);
   for (const check of [
     "wrong workspace",
     "outdated draft",
@@ -88,7 +89,7 @@ for (const name of inputs) {
     ],
   );
   await checkRerun(r.fixture.source);
-  if (name !== "host") await checkWeb(r, name === "host-web" ? "0.22.4" : "0.23.2");
+  if (name !== "host") await checkWeb(r, name === "host-web" ? "0.22.4" : desktopVersion());
   reports.push(r);
 }
 const preview = await readJson("artifacts/browser.json");

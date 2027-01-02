@@ -1,12 +1,14 @@
-import { ENABLED, taskKey, taskSchema, type Scope, type Task } from "../shared/task";
+import { defaults, resolveMode } from "../shared/preferences";
+import { taskKey, taskSchema, type Scope, type Task } from "../shared/task";
 
-// Only consider the current agent's own opted-in task data, without querying the daemon.
+// Only consider the current agent's own task data, without querying the daemon.
 export function latestTask(
   metadata: Readonly<Record<string, unknown>>,
   agentId: string,
   workspaceId: string,
+  prefs = defaults,
 ) {
-  if (metadata[ENABLED] !== true) return;
+  if (resolveMode(metadata, workspaceId, prefs) === "text") return;
   let latest: Task | undefined;
   let timestamp = -1;
   for (const key of Object.keys(metadata)) {

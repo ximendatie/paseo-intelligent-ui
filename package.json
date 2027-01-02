@@ -1,7 +1,7 @@
 {
   "name": "paseo-intelligent-ui",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Interactive charts, linked schedules, cost comparisons and test rerun requests inside a Paseo conversation.",
   "repository": {
     "type": "git",
@@ -27,6 +27,7 @@
     "test:ui": "npm run preview && node tools/browser.mjs",
     "test:host": "node tools/host.mjs",
     "test:host:web": "node tools/host.mjs --web",
+    "test:migration": "node tools/host.mjs --migration && node tools/verify-migration.mjs",
     "test:host:app": "node tools/host.mjs --app-web",
     "fixture": "node tools/fixture.mjs",
     "verify": "node tools/verify.mjs",

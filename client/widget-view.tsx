@@ -2,10 +2,19 @@ import { MetricsView } from "./metrics";
 import { PlanningView } from "./planning";
 import { VisualView } from "./visual";
 import { DeveloperView } from "./developer";
+import { ReadingView } from "./reading";
 import type { WidgetProps } from "./kit";
 import type { Widget } from "../shared/widgets";
 export function WidgetView({ data, ...props }: WidgetProps<Widget>) {
   switch (data.kind) {
+    case "card":
+    case "list":
+    case "table":
+    case "comparison":
+    case "flow":
+    case "snippet":
+    case "file":
+      return <ReadingView data={data} {...props} />;
     case "line":
     case "bar":
     case "pie":

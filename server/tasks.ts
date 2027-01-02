@@ -1,6 +1,6 @@
+import { defaultAccess, type CanInteract } from "../shared/preferences";
 import {
   createTask,
-  ENABLED,
   KIND,
   matches,
   message,
@@ -20,7 +20,10 @@ type PaseoApi = PluginHandlerContext["paseo"];
 type Sink = (task: Task) => Promise<void>;
 
 export class Tasks {
-  constructor(private timeoutMs = 10000) {}
+  constructor(
+    private timeoutMs = 10000,
+    private allowed: CanInteract = defaultAccess,
+  ) {}
   private locks = new Map<string, Promise<void>>();
   private subscribers = new Map<string, Set<Sink>>();
 
@@ -51,7 +54,8 @@ export class Tasks {
       snapshot.archivedAt
     )
       throw Error("原会话不可用或工作区不匹配");
-    if (writing && snapshot.metadata?.[ENABLED] !== true) throw Error("请先在原会话开启 Intelligent UI");
+    if (writing && !(await this.allowed(snapshot.metadata ?? {}, scope.workspaceId)))
+      throw Error("请先在原会话开启 Intelligent UI");
     const key = taskKey(scope);
     const raw = snapshot.metadata?.[key];
     const task = raw === undefined ? null : taskSchema.parse(raw);
@@ -59,9 +63,7 @@ export class Tasks {
     const save = async (next: Task) => {
       const checked = taskSchema.parse(next);
       await agent.setMetadata({ [key]: checked });
-      const sinks = this.subscribers.get(
-        JSON.stringify([scope.agentId, scope.workspaceId, scope.taskId]),
-      );
+      const sinks = this.subscribers.get(JSON.stringify([scope.agentId, scope.workspaceId, scope.taskId]));
       for (const push of sinks ?? []) void push(checked).catch(() => sinks?.delete(push));
       return checked;
     };

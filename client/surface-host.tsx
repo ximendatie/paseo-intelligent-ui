@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Text, View, Pressable } from "react-native";
 import {
   useAgent,
+  useSettings,
   useRpc,
   type PluginHostProps,
   type PluginTimelineItemProps,
   type PluginChatFooterItemProps,
 } from "@getpaseo/plugin/client";
-import { ENABLED, type Scope, matches } from "../shared/task";
+import { preferences, resolveMode } from "../shared/preferences";
+import { type Scope, matches } from "../shared/task";
 import { PREFIX, answerRpc, surfaceSchema, type Surface } from "../shared/surfaces";
 import { Workspace } from "./workspace";
 import { fromTheme } from "./kit";
@@ -34,6 +36,11 @@ function HostPanel({
 export function SurfaceRow(props: PluginTimelineItemProps<Scope>) {
   const scope = props.item.data;
   const agent = useAgent(props.agentId);
+  const settings = useSettings(preferences);
+  const enabled =
+    !!agent &&
+    settings.status === "ready" &&
+    resolveMode(agent.metadata, agent.workspaceId, settings.values) !== "text";
   const raw = agent?.metadata[PREFIX + scope.taskId];
   const parsed = useMemo(() => surfaceSchema.safeParse(raw), [raw]);
   const id = identity(props.host.id, scope);
@@ -46,12 +53,17 @@ export function SurfaceRow(props: PluginTimelineItemProps<Scope>) {
     !matches(parsed.data, scope)
   )
     return <Text style={{ color: props.theme.colors.foregroundMuted }}>请回到原会话查看最新界面。</Text>;
-  return <HostPanel {...props} surface={parsed.data} enabled={agent.metadata[ENABLED] === true} />;
+  return <HostPanel {...props} surface={parsed.data} enabled={enabled} />;
 }
 export function SurfaceFooter(props: PluginChatFooterItemProps) {
   const agent = useAgent(props.agentId);
+  const settings = useSettings(preferences);
+  const enabled =
+    !!agent &&
+    settings.status === "ready" &&
+    resolveMode(agent.metadata, agent.workspaceId, settings.values) !== "text";
   const surface = useMemo(() => {
-    if (!agent || agent.metadata[ENABLED] !== true) return;
+    if (!agent || !enabled) return;
     let latest: Surface | undefined;
     for (const [key, raw] of Object.entries(agent.metadata)) {
       if (!key.startsWith(PREFIX)) continue;
@@ -67,7 +79,7 @@ export function SurfaceFooter(props: PluginChatFooterItemProps) {
         latest = doc;
     }
     return latest;
-  }, [agent?.id, agent?.workspaceId, agent?.metadata]);
+  }, [agent?.id, agent?.workspaceId, agent?.metadata, enabled]);
   if (!surface) return null;
   return <Bottom key={identity(props.host.id, surface)} {...props} surface={surface} />;
 }

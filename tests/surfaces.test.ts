@@ -85,8 +85,8 @@ function local(timeout = 1000) {
   return { api, service, state, render, submit };
 }
 
-test("目录、声明、示例和 22 个按需返回的 JSON Schema 一一对应", () => {
-  assert.equal(kinds.length, 22);
+test("目录、声明、示例和 29 个按需返回的 JSON Schema 一一对应", () => {
+  assert.equal(kinds.length, 29);
   assert.deepEqual(catalog().kinds, names);
   assert.equal(examples.length, kinds.length);
   assert.equal(widgets.options.length, kinds.length);
@@ -101,7 +101,7 @@ test("目录、声明、示例和 22 个按需返回的 JSON Schema 一一对应
   }
 });
 
-test("22 种组件分批写回同一个界面，只追加一条时间线记录", async () => {
+test("29 种组件分批写回同一个界面，只追加一条时间线记录", async () => {
   const { api, service, state } = local();
   for (let start = 0; start < examples.length; start += 6) {
     const group = examples.slice(start, start + 6);
@@ -319,4 +319,25 @@ test("同时组合的组件只提交当前页，不可把另一栏的内容带�
   assert.deepEqual(data.values, { 日志行: 1 });
   await assert.rejects(submit({ index: 0, values: { 文件: "src/index.ts" } }), /已提交/);
   assert.equal(state.messages.length, 1);
+});
+
+test("只读栏拒绝空答复与伪造提交，邻近的表单仍能在原会话提交", async () => {
+  for (const kind of ["card", "list", "table", "comparison", "flow", "snippet", "file"] as const) {
+    const { api, service, state, submit } = local();
+    await service.render(
+      api,
+      scope,
+      renderInput.parse({ surfaceId: scope.taskId, widgets: [sample(kind), sample("form")] }),
+    );
+    const before = structuredClone(state.metadata[key]);
+    await assert.rejects(submit({ values: {} }));
+    await assert.rejects(submit(), /只读/);
+    assert.deepEqual(state.metadata[key], before);
+    assert.equal(state.messages.length, 0);
+    const result = await submit({ index: 1 });
+    assert.equal(result.delivery?.phase, "sent");
+    assert.equal(result.delivery?.index, 1);
+    assert.equal(state.messages.length, 1);
+    assert.equal(JSON.parse(state.messages[0]!.text.split("\n")[1]!).kind, "form");
+  }
 });

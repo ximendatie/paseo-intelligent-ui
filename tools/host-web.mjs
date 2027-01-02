@@ -18,6 +18,7 @@ export async function launch({
   distDir,
   webVersion,
   prefix,
+  migrationChecks,
   home,
   widgets = false,
   compose = false,
@@ -63,7 +64,7 @@ export async function launch({
     screenshots.push({ file, ...page.viewportSize() });
   }
   // New browser contexts do not share cookies, local storage or the plugin's in-memory drafts.
-  async function connect(colorScheme, plain = false) {
+  async function connect(colorScheme, plain = false, rawHistory = false) {
     const context = await browser.newContext({
       viewport: desktop,
       locale: "zh-CN",
@@ -127,7 +128,38 @@ export async function launch({
       await page.getByText("Local fixture", { exact: true }).click({ trial: true });
       await page.getByText(/iui-host-.*\/plain$/).waitFor({ state: "hidden" });
       assert.equal(await page.getByTestId("iui-shortcut").count(), 0);
+      if (rawHistory) {
+        await page
+          .getByText(/Card\s*\(/)
+          .last()
+          .waitFor();
+        assert.equal(await page.getByTestId("iui-legacy").count(), 0);
+        await shot("raw", false);
+        await page.setViewportSize(mobile);
+        await page.getByText("执行操作前请再次确认。", { exact: true }).first().click({ trial: true });
+        await shot("raw-390", false);
+        checks.push("compatibility off shows the original Markdown code");
+        await context.close();
+        return;
+      }
       await shot("plain", false);
+      if (migrationChecks) {
+        const { exerciseModes } = await import("./migration.mjs");
+        try {
+          await exerciseModes({
+            page,
+            shot,
+            checks,
+            desktop,
+            mobile,
+            verifyMode: migrationChecks.verifyMode,
+          });
+        } catch (error) {
+          await page.screenshot({ path: join(artifacts, "migration-diagnostic.png") });
+          console.error((await page.locator("body").innerText()).slice(-640));
+          throw error;
+        }
+      }
       if (coexist) {
         await page.setViewportSize({ width: 2100, height: 920 });
         await page.getByTestId("plugin-sidebar-better-paseo-tasks").click();
@@ -239,9 +271,7 @@ export async function launch({
           await new Promise(requestAnimationFrame);
           const { left, right } = el.getBoundingClientRect();
           stable =
-            left >= -1 && right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1
-              ? stable + 1
-              : 0;
+            left >= -1 && right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1 ? stable + 1 : 0;
           if (stable >= 4) return;
         }
         throw Error("Stay did not fit the narrow viewport");
@@ -320,6 +350,7 @@ export async function launch({
       await current.waitFor();
       await current.scrollIntoViewIfNeeded();
       if (
+        ["card", "list", "table", "comparison", "flow", "snippet", "file"].includes(kind) ||
         kind === "line" ||
         kind === "gantt" ||
         kind === "article" ||
@@ -351,6 +382,12 @@ export async function launch({
     },
     close: () => browser.close(),
     async open() {
+      if (migrationChecks) {
+        await migrationChecks.setLegacy(false);
+        await connect("light", true, true);
+        await migrationChecks.setLegacy(true);
+        await migrationChecks.verifyMode("smart");
+      }
       await connect("light", true);
       assert.ok(await button("请求重跑已选 0 项").isDisabled());
       assert.equal(await task.getByRole("checkbox").count(), 3);
@@ -392,9 +429,7 @@ export async function launch({
       await button("请求重跑已选 2 项").click();
       await button("查看发送原文").click();
       const preview = await task.getByText(/"selected"/).innerText();
-      assert.ok(
-        preview.includes("login.a") && preview.includes("login.b") && !preview.includes("cart.c"),
-      );
+      assert.ok(preview.includes("login.a") && preview.includes("login.b") && !preview.includes("cart.c"));
       await button("收起原文").click();
       await button("返回修改").click();
       await button("请求重跑已选 2 项").click();
@@ -429,6 +464,7 @@ export async function launch({
             ? checks
             : [
                 "plain reply",
+                ...checks,
                 ...(coexist
                   ? [
                       "approve four plugin clients",

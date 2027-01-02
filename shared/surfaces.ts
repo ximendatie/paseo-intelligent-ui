@@ -5,6 +5,7 @@ import { metricsExamples } from "./metrics";
 import { planningExamples } from "./planning";
 import { visualExamples } from "./visual";
 import { developerExamples } from "./developer";
+import { isReadingKind, readingExamples } from "./reading";
 
 import { widgets, type Widget } from "./widgets";
 export { widgets, type Widget } from "./widgets";
@@ -34,12 +35,20 @@ export const names = {
   tree: "文件树",
   logs: "日志",
   app: "沙箱应用",
+  card: "信息卡片",
+  list: "列表",
+  table: "数据表格",
+  comparison: "方案对比",
+  flow: "流程图",
+  snippet: "代码片段",
+  file: "文件引用",
 } as const;
 export const examples: Widget[] = [
   ...metricsExamples,
   ...planningExamples,
   ...visualExamples,
   ...developerExamples,
+  ...readingExamples,
 ];
 export const kinds = Object.keys(names) as [keyof typeof names, ...(keyof typeof names)[]];
 export const catalogInput = z.strictObject({ kind: z.enum([...kinds, "scene"] as const).optional() });
@@ -56,7 +65,8 @@ export function catalog(kind?: keyof typeof names) {
     kind,
     label: names[kind],
     usage:
-      "仅查询参数，尚未展示。请调用 iui_render。首次创建只传 surfaceId 和 widgets，省略 expectedVersion。仅更新已有界面时传上次版本号。",
+      "仅查询参数，尚未展示。请调用 iui_render。首次创建只传 surfaceId 和 widgets，省略 expectedVersion。仅更新已有界面时传上次版本号。" +
+      (isReadingKind(kind) ? "此组件只读，不回传选择，不加载外部内容。" : ""),
     example:
       kind === "app"
         ? {
@@ -127,6 +137,8 @@ export const surfaceSchema = scopeSchema
     if (!delivery) return;
     const target = widgets[delivery.index];
     if (!target) ctx.addIssue({ code: "custom", message: "回执指向未知组件" });
+    if (target && isReadingKind(target.kind))
+      ctx.addIssue({ code: "custom", message: "只读组件不接受回执" });
     if (target?.kind === "scene") {
       try {
         validateSceneAnswer(target, delivery.values);

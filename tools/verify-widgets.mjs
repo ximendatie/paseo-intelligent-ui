@@ -1,3 +1,4 @@
+import { desktopVersion } from "./desktop-version.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
@@ -14,13 +15,13 @@ assert.equal(host.serverSha256, await digest("dist/server.js"));
 assert.equal(host.clientBundleMatches, true);
 assert.equal(host.plugin, "muzhi-intelligent-ui");
 assert.equal(host.version, "0.22.4");
-assert.equal(host.webVersion, "0.23.2");
+assert.equal(host.webVersion, desktopVersion());
 assert.equal(host.web.webAsset.matchesLocalFile, true);
 assert.equal(host.provider, "mock");
 assert.equal(host.loaded, "running");
 assert.equal(host.relay, false);
 assert.deepEqual(host.web.pageErrors, []);
-assert.deepEqual(host.ordinary, { pluginTools: 0, pluginRows: 0, turns: 1 });
+assert.deepEqual(host.ordinary, { pluginTools: 5, pluginRows: 0, turns: 1 });
 assert.equal(host.pluginRows, 1);
 assert.equal(host.originalSessionTurns, 1);
 assert.equal(host.versionAfter, kinds.length);
@@ -90,21 +91,21 @@ const index = [
 await writeFile("artifacts/组件截图.md", index.join("\n\n") + "\n");
 const checks = [
   {
-    name: "22 种组件与旅行组合",
+    name: kinds.length + " 种组件与旅行组合",
     status: "passed",
-    note: "1280、390 深色、320 像素，共 66 组浏览器操作，另验 3 次组合切换。离线确认只做模拟。",
+    note: "1280、390 深色、320 像素，共 " + gallery.checks.length + " 组浏览器操作，另验 3 次组合切换。离线确认只做模拟。",
   },
   {
     name: "Paseo 中逐个渲染",
     status: "passed",
-    note: "0.22.4 临时 daemon，0.23.2 实装前端资源在 Chrome 运行，模拟 Agent。双端构建摘要一致。",
+    note: "0.22.4 临时 daemon，" + host.webVersion + " 实装前端资源在 Chrome 运行，模拟 Agent。双端构建摘要一致。",
   },
   {
     name: "原会话回传与版本冲突",
     status: "passed",
-    note: "同一条目更新到 v22，滑块在窄屏确认后只投递一次，旧版更新被拒绝。",
+    note: "同一条目更新到 v" + host.versionAfter + "，滑块在窄屏确认后只投递一次，旧版更新被拒绝。",
   },
-  { name: "普通会话", status: "passed", note: "未启用时没有附加工具或专属条目。" },
+  { name: "普通会话", status: "passed", note: "默认可用五个工具，普通问答没有插入专属条目。" },
   {
     name: "日常桌面、手机真机与外部 Agent",
     status: "untested",

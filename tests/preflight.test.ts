@@ -1,3 +1,4 @@
+import { defaults } from "../shared/preferences";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
@@ -188,6 +189,7 @@ test("发布前拦截极值错误，补丁指向原字段，修正后沿用原�
   type Hook = (ctx: unknown) => Promise<{ tools: Tool[] }>;
   let hook!: Hook;
   contribute({
+    registerSettings: () => ({ read: async () => ({ status: "ready", values: defaults }) }),
     handle() {},
     addHook(_name: string, callback: Hook) {
       hook = callback;

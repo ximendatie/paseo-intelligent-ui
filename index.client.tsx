@@ -6,12 +6,17 @@ import {
   useAgent,
   useRpc,
   useSubscription,
+  useSettings,
   type PluginChatFooterItemProps,
   type PluginClientContext,
   type PluginHostProps,
   type PluginTimelineItemProps,
 } from "@getpaseo/plugin/client";
-import { ENABLED, KIND, scopeSchema, summary, type Scope, type Task } from "./shared/task";
+import { DisplaySettings, ModePill } from "./client/preferences";
+import { applySession } from "./client/apply-mode";
+import { registerLegacy } from "./client/legacy";
+import { preferences, resolveMode } from "./shared/preferences";
+import { KIND, scopeSchema, summary, type Scope, type Task } from "./shared/task";
 import { draftRpc, readRpc, submitRpc, events } from "./shared/rpc";
 import { Session } from "./client/session";
 import { phaseLabel, TaskPanel } from "./client/panel";
@@ -24,6 +29,12 @@ function Connected({
   layout,
   onCollapse,
 }: PluginHostProps & { scope: Scope; onCollapse?: () => void }) {
+  const agent = useAgent(scope.agentId);
+  const store = useSettings(preferences);
+  const readOnly =
+    !agent ||
+    store.status !== "ready" ||
+    resolveMode(agent.metadata, scope.workspaceId, store.values) === "text";
   const read = useRpc(readRpc);
   const save = useRpc(draftRpc);
   const submit = useRpc(submitRpc);
@@ -36,6 +47,7 @@ function Connected({
   return (
     <TaskPanel
       session={session}
+      readOnly={readOnly}
       theme={theme}
       compact={layout.compact}
       onCollapse={onCollapse}
@@ -107,9 +119,11 @@ function Shortcut({ task, ...props }: PluginHostProps & { task: Task }) {
 
 function Footer(props: PluginChatFooterItemProps) {
   const agent = useAgent(props.agentId);
+  const store = useSettings(preferences);
+  const prefs = store.status === "ready" ? store.values : undefined;
   const task = useMemo(
-    () => agent && latestTask(agent.metadata, props.agentId, agent.workspaceId),
-    [agent?.metadata, agent?.workspaceId, props.agentId],
+    () => agent && prefs && latestTask(agent.metadata, props.agentId, agent.workspaceId, prefs),
+    [agent?.metadata, agent?.workspaceId, props.agentId, prefs],
   );
   if (!task) return null;
   return <Shortcut key={viewKey(props.host.id, task)} task={task} {...props} />;
@@ -117,6 +131,14 @@ function Footer(props: PluginChatFooterItemProps) {
 
 export default function contribute(client: PluginClientContext) {
   const clean = [
+    registerLegacy(client),
+    client.addSettingsScreen({
+      id: "display",
+      title: "Intelligent UI · 展示偏好",
+      icon: "SlidersHorizontal",
+      Component: DisplaySettings,
+    }),
+    client.addComposerPillItem({ id: "iui-mode", title: "交互界面", Component: ModePill }),
     client.addChatFooterItem({ id: "iui-surface-footer", Component: SurfaceFooter }),
     client.addTimelineRenderer({ kind: SURFACE, version: 1, schema: scopeSchema, Component: SurfaceRow }),
     client.addChatFooterItem({ id: "iui-latest", Component: Footer }),
@@ -132,23 +154,19 @@ export default function contribute(client: PluginClientContext) {
         ),
     }),
   ];
-  for (const enabled of [true, false]) {
+  for (const [name, mode, description] of [
+    ["iui-on", "smart", "当前会话使用智能模式"],
+    ["iui-off", "text", "当前会话仅使用文字"],
+    ["iui-auto", "inherit", "当前会话跟随工作区或宿主默认偏好"],
+    ["iui-refresh", undefined, "重新加载当前空闲会话的工具与展示规则"],
+  ] as const) {
     clean.push(
       client.addSlashCommand({
-        name: enabled ? "iui-on" : "iui-off",
+        name,
         context: "agent",
         argumentHint: "",
-        description: enabled
-          ? "启用交互图表、排期和测试选择，重新加载当前空闲会话"
-          : "停用 Intelligent UI 工具，重新加载当前空闲会话",
-        async onSubmit({ agent, paseo }) {
-          const handle = paseo.agents.ref(agent.ref);
-          const snapshot = await handle.refresh();
-          if (!snapshot || handle.status !== "idle" || handle.activeTurn)
-            throw Error("请等原会话空闲后操作");
-          await handle.setMetadata({ [ENABLED]: enabled ? true : null });
-          await handle.reload();
-        },
+        description,
+        onSubmit: (context) => applySession(context, mode),
       }),
     );
   }

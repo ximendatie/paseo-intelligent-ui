@@ -9,6 +9,8 @@ test("宿主官方兼容检查分别约束 daemon、桌面及旧版本", () => {
   const check = (runtime: "app" | "daemon", version: string) =>
     assertPluginCompatibility({ ...manifest, runtime, version });
   check("app", "0.23.2");
+  check("app", "0.23.3");
+  assert.throws(() => check("app", "0.23.1"));
   check("app", "0.22.4");
   check("daemon", "0.22.4");
   assert.throws(() => check("daemon", "0.23.2"));

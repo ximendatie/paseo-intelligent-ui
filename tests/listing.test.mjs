@@ -31,7 +31,8 @@ test("English and Simplified Chinese listings ship their own 16:9 previews", () 
     }
     const overview = readFileSync(file, "utf8");
     assert.doesNotMatch(overview, /\b(?:paseo plugin add|npm i(?:nstall)?)\b/i);
-    for (const command of ["/iui-on", "/iui-off"]) assert.ok(overview.includes(command));
+    assert.doesNotMatch(overview, /unpublished|未发布|本地开发版/i);
+    for (const command of ["/iui-on", "/iui-off", "/iui-auto", "/iui-refresh"]) assert.ok(overview.includes(command));
   }
 });
 
@@ -41,5 +42,7 @@ test("Git install uses host libraries without invoking development scripts", () 
   for (const key of ["preinstall", "install", "postinstall", "prepare"]) {
     assert.equal(pkg.scripts[key], undefined);
   }
-  assert.ok(readFileSync("README.md", "utf8").includes("--ref v" + pkg.version));
+  const readme = readFileSync("README.md", "utf8");
+  assert.ok(readme.includes("--ref v" + pkg.version), "pin Git installation to the package version");
+  assert.doesNotMatch(readme, /unpublished|未发布|本地开发版/i);
 });

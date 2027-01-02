@@ -1,3 +1,4 @@
+import { defaults } from "../shared/preferences";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
@@ -89,6 +90,7 @@ test("已启用会话中的 iui_compose 返回可修正的错误，不写入 met
   type Hook = (args: unknown) => Promise<{ tools: Tool[] }>;
   let hook!: Hook;
   contribute({
+    registerSettings: () => ({ read: async () => ({ status: "ready", values: defaults }) }),
     handle() {},
     addHook(_event: string, open: Hook) {
       hook = open;

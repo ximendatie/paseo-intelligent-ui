@@ -9,6 +9,14 @@ export function validateAnswer(widget: Widget | Scene, values: Answer["values"])
   const keys = Object.keys(values);
   const only = (...allowed: string[]) => keys.length > 0 && keys.every((k) => allowed.includes(k));
   switch (widget.kind) {
+    case "card":
+    case "list":
+    case "table":
+    case "comparison":
+    case "flow":
+    case "snippet":
+    case "file":
+      throw Error("只读组件不能提交答案");
     case "scene":
       validateSceneAnswer(widget, values);
       return;

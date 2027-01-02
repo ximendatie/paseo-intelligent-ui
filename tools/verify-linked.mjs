@@ -1,3 +1,4 @@
+import { desktopVersion } from "./desktop-version.mjs";
 // Only read saved test artifacts. Never report historical model runs as a new build.
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -73,7 +74,7 @@ const client = await digest("dist/client.js"),
 async function host(data, prefix, shots) {
   assert.equal(data.plugin, "muzhi-intelligent-ui");
   assert.equal(data.version, "0.22.4");
-  assert.equal(data.webVersion, "0.23.2");
+  assert.equal(data.webVersion, desktopVersion());
   assert.equal(data.clientSha256, client);
   assert.equal(data.serverSha256, server);
   assert.equal(data.relay, false);
@@ -102,7 +103,7 @@ async function host(data, prefix, shots) {
 const mock = await json("linked-host");
 await host(mock, "linked-host", ["plain", "initial", "edited", "mobile", "preview", "sent"]);
 assert.equal(mock.provider, "mock");
-assert.deepEqual(mock.ordinary, { turns: 1, pluginTools: 0, pluginRows: 0 });
+assert.deepEqual(mock.ordinary, { turns: 1, pluginTools: 5, pluginRows: 0 });
 assert.equal(mock.preflight.rejected, true);
 assert.equal(mock.preflight.unchanged, true);
 assert.match(mock.preflight.diagnostic, /nodes\[0\]\.expr .*除数为零/);
@@ -143,7 +144,7 @@ const checks = [
   {
     name: "真实宿主与模拟 Agent",
     status: "passed",
-    note: "临时 daemon 0.22.4，Chrome 运行实装 0.23.2 Web 资源。预览无投递，确认只发回日期和房型，普通回复未受影响。",
+    note: "临时 daemon 0.22.4，Chrome 运行实装 " + mock.webVersion + " Web 资源。预览无投递，确认只发回日期和房型，普通回复未受影响。",
   },
 ];
 if (process.argv.includes("--live")) {
